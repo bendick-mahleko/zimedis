@@ -1,5 +1,10 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 2 * * 1'
 permissions:
   contents: read
 jobs:
@@ -51,9 +56,34 @@ jobs:
           docker run --rm --network none
           --mount "type=bind,src=$PWD/navigation/test_navigation.py,dst=/app/test_navigation.py,readonly"
           zimedis-navigation:ci python -m unittest -v
+      - name: Generate image SBOM
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: zimedis-${{ matrix.component }}:ci
+          format: cyclonedx
+          output: ${{ matrix.component }}.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-sbom-${{ matrix.component }}
+          path: ${{ matrix.component }}.cdx.json
+          if-no-files-found: error
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: zimedis-${{ matrix.component }}:ci
+          skip-setup-trivy: true
           scanners: vuln
           severity: HIGH,CRITICAL
           exit-code: '1'
+  recovery-rehearsal:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: ./infra/checks/recovery-drill.ps1 | Tee-Object -FilePath recovery-rehearsal.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-recovery-rehearsal
+          path: recovery-rehearsal.json
+          if-no-files-found: error

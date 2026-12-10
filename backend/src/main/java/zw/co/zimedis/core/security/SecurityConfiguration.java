@@ -42,13 +42,14 @@ class SecurityConfiguration {
                 new AntPathRequestMatcher("/api/v1/operations/command", "POST"),
                 new AntPathRequestMatcher("/api/v1/pilot/**", "POST"),
                 new AntPathRequestMatcher("/api/v1/national/**", "POST"),
+                new AntPathRequestMatcher("/api/v1/assurance/**", "POST"),
                 new AntPathRequestMatcher("/api/v1/commercial/**", "POST")))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/commercial/reviews/eligible").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/search", "/api/v1/service-offerings/{id}", "/api/v1/pilot/status",
                     "/api/v1/commercial/status", "/api/v1/commercial/outreach", "/api/v1/commercial/reviews/{id}",
-                    "/api/v1/commercial/external/{id}").permitAll()
+                    "/api/v1/commercial/external/{id}", "/api/v1/assurance/bulletin").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/comparisons").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/notifications/sms-receipts").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/commercial/payment-receipt", "/api/v1/commercial/schedule-receipt").permitAll()

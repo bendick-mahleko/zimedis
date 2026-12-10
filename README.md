@@ -17,3 +17,5 @@ See [pilot measurement and iteration](docs/stage-9.md) for Stage 9 feedback, ass
 See [commercial and P1 workstreams](docs/stage-10.md) for Stage 10 release controls, configuration and acceptance.
 
 See [national expansion and recovery](docs/stage-11.md) for Stage 11 province release controls, institutional contracts, and capacity and recovery drills.
+
+See [continuous operations and assurance](docs/stage-12.md) for Stage 12 checks, privacy cases, release decisions and scheduled verification.

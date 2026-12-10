@@ -55,7 +55,7 @@ class CommunityController {
     List<Map<String,Object>> outreachQueue(@AuthenticationPrincipal Jwt jwt) {
         access.operator(VerifiedIdentity.from(jwt));
         return access.db.sql("""
-            SELECT id,offering_id,starts_at,capacity,status FROM commercial_outreach
+            SELECT id,offering_id,starts_at,capacity,status,reviewed_at FROM commercial_outreach
             ORDER BY CASE status WHEN 'PROPOSED' THEN 0 ELSE 1 END,starts_at DESC LIMIT 100
             """).query().listOfRows();
     }
@@ -69,8 +69,8 @@ class CommunityController {
         if ("APPROVE".equals(body.action())) {
             access.require(Capability.OUTREACH);
             changed(access.db.sql("""
-                UPDATE commercial_outreach e SET status='APPROVED',decision_reference=:evidence
-                WHERE id=:id AND status='PROPOSED' AND proposed_by<>:actor AND starts_at>statement_timestamp()
+                UPDATE commercial_outreach e SET status='APPROVED',decision_reference=:evidence,reviewed_at=clock_timestamp()
+                WHERE id=:id AND status IN ('PROPOSED','APPROVED') AND proposed_by<>:actor AND starts_at>statement_timestamp()
                     AND EXISTS(SELECT 1 FROM pilot_public_offering d WHERE d.offering_id=e.offering_id AND d.facility_id=e.facility_id)
                 """).param("id",id).param("actor",actor.subject()).param("evidence",evidence).update());
         } else if ("CANCEL".equals(body.action())) {

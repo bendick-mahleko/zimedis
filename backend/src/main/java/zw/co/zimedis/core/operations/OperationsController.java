@@ -74,7 +74,7 @@ class OperationsController {
                 SELECT id::text, 'Correction', status, coalesce(facility_id, practitioner_id)::text
                 FROM directory_correction""";
             case "plans" -> "SELECT code, name, CASE WHEN active THEN 'ACTIVE' ELSE 'DRAFT' END, '' FROM operations_plan";
-            case "flags" -> "SELECT code, code, CASE WHEN enabled THEN 'ON' ELSE 'OFF' END, '' FROM operations_feature_flag";
+            case "flags" -> "SELECT code, code, CASE WHEN enabled THEN 'ON' ELSE 'OFF' END, '' FROM operations_effective_feature_flag";
             case "deliveries" -> """
                 SELECT id::text, channel || ' · ' || template, status, coalesce(failure_code, '')
                 FROM notification_delivery WHERE status IN ('REVIEW','FAILED') AND failure_code IS DISTINCT FROM 'REVIEW_CLOSED'""";
@@ -117,7 +117,10 @@ class OperationsController {
                 .param("status", "APPROVE_CORRECTION".equals(command.action()) ? "APPROVED" : "REJECTED").update();
             case "VERIFY_FACILITY", "VERIFY_PRACTITIONER", "REVOKE_FACILITY", "REVOKE_PRACTITIONER" ->
                 verification(command, subject);
-            case "SET_FLAG" -> db.sql("UPDATE operations_feature_flag SET enabled = :value, updated_at = statement_timestamp() WHERE code = :id")
+            case "SET_FLAG" -> db.sql("""
+                UPDATE operations_feature_flag f SET enabled=:value,updated_at=statement_timestamp() WHERE f.code=:id
+                    AND (NOT :value OR NOT EXISTS(SELECT 1 FROM assurance_release r WHERE r.flag_code=f.code AND r.state='ROLLBACK_REQUIRED'))
+                """)
                 .param("id", command.id()).param("value", bool(command.value())).update();
             case "SAVE_PLAN" -> savePlan(command);
             case "RETIRE_PLAN" -> db.sql("UPDATE operations_plan SET active = false WHERE code = :id AND active")

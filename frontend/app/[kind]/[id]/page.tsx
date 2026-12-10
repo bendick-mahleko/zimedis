@@ -100,6 +100,7 @@ function Offering({ item, status, external, reviews }: { item: Listing; status?:
     {item.aid.length ? <ul>{item.aid.map(entry => <li key={entry.aid.planId}><AidLabel entry={entry} /></li>)}</ul>
       : <p>No plans reported.</p>}
     <p>Confirm coverage and possible shortfalls with the provider and your medical aid society.</p>
+    <p><Link href={`/booking/correction?offering=${o.id}`}>Report a listing issue</Link></p>
     {!!reviews?.length && <section>
       <h2>Patient experience</h2>
       <ul>{reviews.map(row => <li key={`${row.topic}-${row.experience}`}>

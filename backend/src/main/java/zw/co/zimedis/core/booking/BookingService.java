@@ -61,9 +61,13 @@ class BookingService {
             throw bad("Use the current booking consent version");
         }
         Account account = requireAccount(actor, false);
-        db.sql("UPDATE booking_account SET consent_version = :version, consent_at = :at WHERE id = :id")
+        int changed = db.sql("""
+            UPDATE booking_account SET consent_version=:version,consent_at=:at
+            WHERE id=:id AND (NOT :accepted OR processing_restricted_at IS NULL)
+            """).param("accepted",consent.accepted())
             .param("version", consent.accepted() ? CONSENT_VERSION : null)
             .param("at", consent.accepted() ? time(now()) : null).param("id", account.id()).update();
+        if (changed!=1) throw conflict("Booking consent is unavailable while processing is restricted");
         audit(actor, "BOOKING_CONSENT", account.id(), consent.accepted() ? "ACCEPTED:" + CONSENT_VERSION : "WITHDRAWN");
         return account(actor);
     }
@@ -460,7 +464,7 @@ class BookingService {
     }
 
     private boolean liveActive() {
-        return !pilot.enforced() && liveEnabled && db.sql("SELECT enabled FROM operations_feature_flag WHERE code = 'LIVE_BOOKING'")
+        return !pilot.enforced() && liveEnabled && db.sql("SELECT enabled FROM operations_effective_feature_flag WHERE code = 'LIVE_BOOKING'")
             .query(Boolean.class).optional().orElse(false);
     }
 

@@ -10,7 +10,7 @@ type Release = { capability: string; enabled: boolean; agreement_evidence: strin
 type Invoice = { id: string; tenant_id: string; plan_code: string; amount: number; currency: string; status: string };
 type Payment = { id: string; amount: number; currency: string; status: string; provider_reference: string | null;
   settlement_reference: string | null; refund_reference: string | null };
-type Event = { id: string; offering_id: string; starts_at: string; capacity: number; status: string };
+type Event = { id: string; offering_id: string; starts_at: string; capacity: number; status: string; reviewed_at: string | null };
 type Review = { id: string; offering_id: string; topic: string; experience: string; status: string; dispute_reference: string | null };
 type Connection = { id: string; offering_id: string; revision: number; refreshed_at: string | null; revoked_at: string | null };
 type Source = { id: string; topic: string; title: string; expiresAt: string; revokedAt: string | null };
@@ -86,9 +86,11 @@ export default async function CommercialOperations({ searchParams }: { searchPar
       {!events.data.length && <p>No events awaiting review.</p>}
       {events.data.map(event => <article className="card" key={event.id}>
         <p>{event.offering_id} · {timeLabel(event.starts_at)} · {event.capacity} places · {statusLabel(event.status)}</p>
+        {event.reviewed_at && <p>Last reviewed {timeLabel(event.reviewed_at)}</p>}
         {event.status !== 'CANCELLED' && <form action={action.bind(null, 'outreach')}>
           <input type="hidden" name="id" value={event.id} /><Evidence label="Event decision reference" />
-          <div className="actions">{event.status === 'PROPOSED' && <button name="action" value="APPROVE">Approve</button>}
+          <div className="actions">{Date.parse(event.starts_at)>Date.now() &&
+            <button name="action" value="APPROVE">{event.status === 'PROPOSED' ? 'Approve' : 'Confirm current details'}</button>}
             <button name="action" value="CANCEL" className="secondary">Cancel event</button></div>
         </form>}
       </article>)}

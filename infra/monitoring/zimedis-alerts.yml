@@ -65,3 +65,13 @@ groups:
         for: 5m
         annotations:
           summary: A province configured as open is hidden because its current rollout checks failed.
+      - alert: ZimedisAssuranceEvidenceOverdue
+        expr: max(zimedis_operations{measure=~"overdue_assurance|overdue_privacy|overdue_incident_reviews"}) > 0
+        for: 15m
+        annotations:
+          summary: An assurance check, privacy request or incident review is overdue. Use the restricted operations queues.
+      - alert: ZimedisCanaryRollbackRequired
+        expr: max(zimedis_operations{measure="releases_awaiting_rollback"}) > 0
+        for: 1m
+        annotations:
+          summary: A release was stopped after a failed canary. Check the recorded rollback plan.

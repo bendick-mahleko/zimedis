@@ -21,7 +21,7 @@ export function pilotLabel(status: PilotStatus | undefined) {
 export function PilotBanner({ status }: { status?: PilotStatus }) {
   return <p className="card" role="status">{pilotLabel(status)}.{' '}
     {status?.phase === 'OPEN' || status?.phase === 'PREVIEW'
-      ? 'The directory covers participating providers in selected pilot locations. ' : ''}
-    <Link href="/status">Service status and pilot scope</Link>
+      ? 'The directory covers participating providers in approved areas. ' : ''}
+    <Link href="/status">Service status and participating areas</Link>
   </p>;
 }

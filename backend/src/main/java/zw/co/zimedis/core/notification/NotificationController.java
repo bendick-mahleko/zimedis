@@ -126,7 +126,7 @@ class NotificationController {
     }
 
     private Account account(VerifiedIdentity identity) {
-        return db.sql("SELECT id, suspended_at, consent_version FROM booking_account WHERE subject = :subject")
+        return db.sql("SELECT id, suspended_at, consent_version FROM booking_account WHERE subject = :subject FOR SHARE")
             .param("subject", identity.subject()).query((rs, row) -> new Account(rs.getObject("id", UUID.class),
                 rs.getTimestamp("suspended_at") == null && rs.getString("consent_version") != null)).optional()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Booking account required"));

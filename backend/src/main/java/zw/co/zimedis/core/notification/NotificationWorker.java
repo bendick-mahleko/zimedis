@@ -66,7 +66,7 @@ class NotificationWorker {
     }
 
     private boolean permitted() {
-        return db.sql("SELECT enabled FROM operations_feature_flag WHERE code = 'NOTIFICATION_DELIVERY'")
+        return db.sql("SELECT enabled FROM operations_effective_feature_flag WHERE code = 'NOTIFICATION_DELIVERY'")
             .query(Boolean.class).optional().orElse(false);
     }
 
