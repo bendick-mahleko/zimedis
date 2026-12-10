@@ -55,3 +55,13 @@ groups:
         expr: increase(zimedis_audit_failures_total[5m]) > 0
         annotations:
           summary: An operations change rolled back after an audit write failed.
+      - alert: ZimedisInstitutionalSourceStale
+        expr: max(zimedis_operations{measure="national_stale_sources"}) > 0
+        for: 15m
+        annotations:
+          summary: An approved directory feed has missed its freshness limit. Check national source health.
+      - alert: ZimedisProvincePublicationSuspended
+        expr: max(zimedis_operations{measure="national_suspended_provinces"}) > 0
+        for: 5m
+        annotations:
+          summary: A province configured as open is hidden because its current rollout checks failed.

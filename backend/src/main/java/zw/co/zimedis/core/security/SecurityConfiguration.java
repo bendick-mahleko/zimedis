@@ -41,6 +41,7 @@ class SecurityConfiguration {
                 new AntPathRequestMatcher("/api/v1/notifications/sms-receipts", "POST"),
                 new AntPathRequestMatcher("/api/v1/operations/command", "POST"),
                 new AntPathRequestMatcher("/api/v1/pilot/**", "POST"),
+                new AntPathRequestMatcher("/api/v1/national/**", "POST"),
                 new AntPathRequestMatcher("/api/v1/commercial/**", "POST")))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()

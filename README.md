@@ -15,3 +15,5 @@ See the [controlled pilot runbook](docs/stage-8.md) for Stage 8 rollout and rele
 See [pilot measurement and iteration](docs/stage-9.md) for Stage 9 feedback, assurance and decision workflows.
 
 See [commercial and P1 workstreams](docs/stage-10.md) for Stage 10 release controls, configuration and acceptance.
+
+See [national expansion and recovery](docs/stage-11.md) for Stage 11 province release controls, institutional contracts, and capacity and recovery drills.
