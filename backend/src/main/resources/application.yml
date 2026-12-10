@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: zimedis-core
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/zimedis}
+    username: ${DATABASE_USER:zimedis}
+    password: ${DATABASE_PASSWORD}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8081/realms/zimedis}
+  mvc:
+    problemdetails:
+      enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+server:
+  error:
+    include-message: never
