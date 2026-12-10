@@ -14,6 +14,8 @@ jobs:
           cache: maven
       - run: mvn -B verify
         working-directory: backend
+        env:
+          ZIMEDIS_TEST_POSTGIS: 'true'
       - uses: actions/upload-artifact@v4
         with:
           name: backend-sbom

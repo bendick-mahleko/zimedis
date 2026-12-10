@@ -32,6 +32,8 @@ services:
         condition: service_healthy
   web:
     build: ./frontend
+    environment:
+      ZIMEDIS_API_URL: http://api:8080
     ports: ["127.0.0.1:3000:3000"]
 volumes:
   database:

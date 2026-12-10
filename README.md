@@ -3,3 +3,5 @@
 Zimbabwe Medical Information and Digital Integration System. This repository begins with the Stage 1 delivery baseline in [docs/stage-1](docs/stage-1/README.md).
 
 The concept, requirements, design and build plan are drafts for review. No external partnership, data licence, regulatory approval or production readiness is implied by these documents.
+
+See [public discovery](docs/stage-5.md) for Stage 5 setup, publication and verification.
