@@ -6,3 +6,4 @@
 *.log
 *.tsbuildinfo
 .idea/
+**/__pycache__/

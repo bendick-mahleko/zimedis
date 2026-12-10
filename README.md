@@ -13,3 +13,5 @@ See [notifications and operations](docs/stage-7.md) for Stage 7 configuration an
 See the [controlled pilot runbook](docs/stage-8.md) for Stage 8 rollout and release decisions.
 
 See [pilot measurement and iteration](docs/stage-9.md) for Stage 9 feedback, assurance and decision workflows.
+
+See [commercial and P1 workstreams](docs/stage-10.md) for Stage 10 release controls, configuration and acceptance.

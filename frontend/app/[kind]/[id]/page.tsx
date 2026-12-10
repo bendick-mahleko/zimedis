@@ -3,6 +3,11 @@ import { notFound } from 'next/navigation';
 import { bookingMode, date, discovery, identifier, Listing, Params, SearchPage, value } from '../../discovery';
 import { AidLabel, ListingCard, MapView, PriceLabel } from '../../listing';
 import { pilotStatus, PilotStatus } from '../../pilot-status';
+import { timeLabel } from '../../booking/api';
+import { statusLabel } from '../../booking/components';
+
+type External = { bookingUrl: string | null; windows: { startsAt: string; endsAt: string }[] };
+type Reviews = { topic: string; experience: string; responses: number }[];
 
 const groupKeys = { facilities: 'facilityId', practitioners: 'practitionerId', services: 'serviceId' } as const;
 
@@ -14,9 +19,12 @@ export default async function Profile({ params, searchParams }: {
   if (kind === 'offerings') {
     const journey = value(await searchParams, 'journey');
     const path = `/api/v1/service-offerings/${id}${identifier.test(journey) ? `?journey=${journey}` : ''}`;
-    const [result, status] = await Promise.all([discovery<Listing>(path), pilotStatus()]);
+    const [result, status, external, reviews] = await Promise.all([
+      discovery<Listing>(path), pilotStatus(), discovery<External>(`/api/v1/commercial/external/${id}`),
+      discovery<Reviews>(`/api/v1/commercial/reviews/${id}`),
+    ]);
     if (result.status === 404) notFound();
-    return result.data ? <Offering item={result.data} status={status} /> : <Unavailable />;
+    return result.data ? <Offering item={result.data} status={status} external={external.data} reviews={reviews.data} /> : <Unavailable />;
   }
   if (!Object.hasOwn(groupKeys, kind)) notFound();
   const key = groupKeys[kind as keyof typeof groupKeys];
@@ -47,8 +55,9 @@ function Unavailable() {
   return <main id="main"><h1>Directory temporarily unavailable</h1><Link href="/">Return to search</Link></main>;
 }
 
-function Offering({ item, status }: { item: Listing; status?: PilotStatus }) {
+function Offering({ item, status, external, reviews }: { item: Listing; status?: PilotStatus; external?: External; reviews?: Reviews }) {
   const { offering: o } = item;
+  const externalUrl = external?.bookingUrl?.startsWith('https://') ? external.bookingUrl : null;
   return <main id="main">
     <Link href="/">Search the directory</Link>
     <h1>{o.serviceName} at {o.facilityName}</h1>
@@ -74,9 +83,15 @@ function Offering({ item, status }: { item: Listing; status?: PilotStatus }) {
           {o.registrationCheckedAt && ` · ${date(o.registrationCheckedAt)}`}</dd>
         <dt>Published</dt><dd>{date(o.publishedAt)} · {o.sourceName}</dd>
       </dl>
-      {status?.booking && o.bookingMode === 'REQUEST' && <Link href={`/booking/request/${o.id}`}>Request an appointment</Link>}
+      {externalUrl ? <div>
+        <h3>Provider calendar</h3>
+        {external?.windows.length ? <ul>{external.windows.slice(0, 5).map(window => <li key={`${window.startsAt}-${window.endsAt}`}>
+          {timeLabel(window.startsAt)}</li>)}</ul> : <p>No upcoming times reported.</p>}
+        <p>The provider confirms availability and reservations on its booking site.</p>
+        <a href={externalUrl} rel="noreferrer">Continue to provider booking site</a>
+      </div> : status?.booking && o.bookingMode === 'REQUEST' && <Link href={`/booking/request/${o.id}`}>Request an appointment</Link>}
       {status?.phase === 'DEVELOPMENT' && o.bookingMode === 'LIVE' && <Link href={`/booking/request/${o.id}`}>Check booking options</Link>}
-      {!status?.booking && <p>New requests are closed. <Link href="/status">Check service status</Link>.</p>}
+      {!status?.booking && !externalUrl && <p>New requests are closed. <Link href="/status">Check service status</Link>.</p>}
     </div>
     <h2>Prices</h2>
     {item.prices.length ? <ul>{item.prices.map((entry, index) => <li key={index}><PriceLabel entry={entry} /></li>)}</ul>
@@ -85,6 +100,11 @@ function Offering({ item, status }: { item: Listing; status?: PilotStatus }) {
     {item.aid.length ? <ul>{item.aid.map(entry => <li key={entry.aid.planId}><AidLabel entry={entry} /></li>)}</ul>
       : <p>No plans reported.</p>}
     <p>Confirm coverage and possible shortfalls with the provider and your medical aid society.</p>
+    {!!reviews?.length && <section>
+      <h2>Patient experience</h2>
+      <ul>{reviews.map(row => <li key={`${row.topic}-${row.experience}`}>
+        {statusLabel(row.topic)} · {statusLabel(row.experience)} · {row.responses} moderated responses</li>)}</ul>
+    </section>}
     {status?.maps && <MapView items={[item]} />}
   </main>;
 }

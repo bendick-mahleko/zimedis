@@ -26,6 +26,7 @@ export function BookingNav({ signedIn }: { signedIn: boolean }) {
   return <nav className="actions" aria-label="Booking">
     <Link href="/">Directory</Link><Link href="/booking">Patient portal</Link><Link href="/booking/provider">Provider queue</Link>
     <Link href="/booking/notifications">Notifications</Link>
+    <Link href="/booking/commercial">Additional services</Link>
     {signedIn && <form action={signOut}><button className="secondary">Sign out</button></form>}
   </nav>;
 }

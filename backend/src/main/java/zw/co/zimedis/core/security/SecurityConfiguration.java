@@ -40,12 +40,17 @@ class SecurityConfiguration {
                 new AntPathRequestMatcher("/api/v1/notifications/preferences", "POST"),
                 new AntPathRequestMatcher("/api/v1/notifications/sms-receipts", "POST"),
                 new AntPathRequestMatcher("/api/v1/operations/command", "POST"),
-                new AntPathRequestMatcher("/api/v1/pilot/**", "POST")))
+                new AntPathRequestMatcher("/api/v1/pilot/**", "POST"),
+                new AntPathRequestMatcher("/api/v1/commercial/**", "POST")))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/search", "/api/v1/service-offerings/{id}", "/api/v1/pilot/status").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/commercial/reviews/eligible").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/search", "/api/v1/service-offerings/{id}", "/api/v1/pilot/status",
+                    "/api/v1/commercial/status", "/api/v1/commercial/outreach", "/api/v1/commercial/reviews/{id}",
+                    "/api/v1/commercial/external/{id}").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/comparisons").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/notifications/sms-receipts").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/commercial/payment-receipt", "/api/v1/commercial/schedule-receipt").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
             .build();

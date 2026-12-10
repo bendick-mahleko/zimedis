@@ -42,10 +42,31 @@ services:
       SPRING_MAIL_PORT: '1025'
       ZIMEDIS_MONITORING_IDENTITY_PROBE_URL: http://identity:8080/realms/zimedis/.well-known/openid-configuration
       ZIMEDIS_MONITORING_SCRAPE_TOKEN: ${ZIMEDIS_MONITORING_SCRAPE_TOKEN:-}
+      ZIMEDIS_COMMERCIAL_ENABLED: ${ZIMEDIS_COMMERCIAL_ENABLED:-false}
+      ZIMEDIS_COMMERCIAL_NAVIGATION_URL: ${ZIMEDIS_COMMERCIAL_NAVIGATION_URL:-}
+      ZIMEDIS_COMMERCIAL_NAVIGATION_TOKEN: ${ZIMEDIS_COMMERCIAL_NAVIGATION_TOKEN:-}
+      ZIMEDIS_COMMERCIAL_NAVIGATION_DAILY_BUDGET: ${ZIMEDIS_COMMERCIAL_NAVIGATION_DAILY_BUDGET:-100}
+      ZIMEDIS_COMMERCIAL_PSP_URL: ${ZIMEDIS_COMMERCIAL_PSP_URL:-}
+      ZIMEDIS_COMMERCIAL_PSP_TOKEN: ${ZIMEDIS_COMMERCIAL_PSP_TOKEN:-}
+      ZIMEDIS_COMMERCIAL_CHECKOUT_ORIGIN: ${ZIMEDIS_COMMERCIAL_CHECKOUT_ORIGIN:-}
+      ZIMEDIS_COMMERCIAL_PSP_RECEIPT_SECRET: ${ZIMEDIS_COMMERCIAL_PSP_RECEIPT_SECRET:-}
+      ZIMEDIS_COMMERCIAL_SCHEDULE_ORIGIN: ${ZIMEDIS_COMMERCIAL_SCHEDULE_ORIGIN:-}
+      ZIMEDIS_COMMERCIAL_SCHEDULE_SECRET: ${ZIMEDIS_COMMERCIAL_SCHEDULE_SECRET:-}
+    networks:
+      default:
+      navigation:
     ports: ["127.0.0.1:8080:8080"]
     depends_on:
       database:
         condition: service_healthy
+  navigation:
+    profiles: [commercial]
+    build: ./navigation
+    environment:
+      NAVIGATION_TOKEN: ${ZIMEDIS_COMMERCIAL_NAVIGATION_TOKEN:-}
+      LANGSMITH_TRACING: 'false'
+    read_only: true
+    networks: [navigation]
   web:
     build: ./frontend
     environment:
@@ -57,3 +78,6 @@ services:
     ports: ["127.0.0.1:3000:3000"]
 volumes:
   database:
+networks:
+  navigation:
+    internal: true

@@ -42,10 +42,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [backend, frontend]
+        component: [backend, frontend, navigation]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --tag "zimedis-${{ matrix.component }}:ci" "./${{ matrix.component }}"
+      - if: matrix.component == 'navigation'
+        run: >-
+          docker run --rm --network none
+          --mount "type=bind,src=$PWD/navigation/test_navigation.py,dst=/app/test_navigation.py,readonly"
+          zimedis-navigation:ci python -m unittest -v
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: zimedis-${{ matrix.component }}:ci
