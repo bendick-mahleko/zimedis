@@ -71,6 +71,8 @@ function Offering({ item }: { item: Listing }) {
           {o.registrationCheckedAt && ` · ${date(o.registrationCheckedAt)}`}</dd>
         <dt>Published</dt><dd>{date(o.publishedAt)} · {o.sourceName}</dd>
       </dl>
+      {o.bookingMode === 'REQUEST' && <Link href={`/booking/request/${o.id}`}>Request an appointment</Link>}
+      {o.bookingMode === 'LIVE' && <Link href={`/booking/request/${o.id}`}>Check booking options</Link>}
     </div>
     <h2>Prices</h2>
     {item.prices.length ? <ul>{item.prices.map((entry, index) => <li key={index}><PriceLabel entry={entry} /></li>)}</ul>

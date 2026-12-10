@@ -45,7 +45,7 @@ class DiscoveryController {
     @GetMapping("/search")
     public Page search(@RequestParam Map<String, String> parameters) {
         Search filters = new Search(parameters);
-        Instant now = Instant.now();
+        Instant now = database.now();
         List<DiscoveryRepository.Offering> rows = database.search(filters, filters.origin, now);
         boolean hasNext = rows.size() > filters.limit;
         List<DiscoveryRepository.Offering> page = rows.subList(0, Math.min(rows.size(), filters.limit));
@@ -56,7 +56,7 @@ class DiscoveryController {
     public Listing profile(@PathVariable UUID id) {
         var rows = database.offerings(List.of(id), null);
         if (rows.isEmpty()) throw new ResponseStatusException(NOT_FOUND, "Listing unavailable");
-        return details(rows, Instant.now()).getFirst();
+        return details(rows, database.now()).getFirst();
     }
 
     @PostMapping("/comparisons")
@@ -78,7 +78,7 @@ class DiscoveryController {
         if (rows.stream().anyMatch(row -> !service.equals(row.serviceId()))) {
             throw new ResponseStatusException(UNPROCESSABLE_ENTITY, "Select offerings for the same service");
         }
-        Instant now = Instant.now();
+        Instant now = database.now();
         BigDecimal priceBound = database.priceBound(RankingPolicy.VERSION, service, currency, feeType);
         List<Ranked> results = new ArrayList<>();
         for (Listing listing : details(rows, now)) {

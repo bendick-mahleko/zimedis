@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'ZIMEDIS', description: 'Healthcare d
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en"><body>
     <a className="skip" href="#main">Skip to content</a>
-    <header className="top"><Link href="/">ZIMEDIS</Link></header>
+    <header className="top"><Link href="/">ZIMEDIS</Link><Link href="/booking">Appointments</Link></header>
     {children}
   </body></html>;
 }

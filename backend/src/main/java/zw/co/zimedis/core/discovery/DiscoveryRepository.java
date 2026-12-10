@@ -26,6 +26,10 @@ class DiscoveryRepository {
         this.jdbc = jdbc;
     }
 
+    Instant now() {
+        return jdbc.sql("SELECT statement_timestamp()").query(java.sql.Timestamp.class).single().toInstant();
+    }
+
     List<Offering> search(DiscoveryController.Search filters, DiscoveryController.Origin origin, Instant now) {
         StringBuilder sql = new StringBuilder(select(origin));
         sql.append(" WHERE true");

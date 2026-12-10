@@ -14,7 +14,9 @@ class SecurityConfiguration {
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
         return http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .csrf(c -> c.ignoringRequestMatchers(new AntPathRequestMatcher("/api/v1/comparisons", "POST")))
+            .csrf(c -> c.ignoringRequestMatchers(
+                new AntPathRequestMatcher("/api/v1/comparisons", "POST"),
+                new AntPathRequestMatcher("/api/v1/booking/**", "POST")))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/search", "/api/v1/service-offerings/{id}").permitAll()
