@@ -1,6 +1,11 @@
 spring:
   application:
     name: zimedis-core
+  task:
+    scheduling:
+      pool:
+        size: 4
+      thread-name-prefix: zimedis-jobs-
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/zimedis}
     username: ${DATABASE_USER:zimedis}
@@ -13,15 +18,34 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  mail:
+    properties:
+      mail.smtp.connectiontimeout: 4000
+      mail.smtp.timeout: 8000
+      mail.smtp.writetimeout: 8000
+      mail.smtp.auth: ${ZIMEDIS_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${ZIMEDIS_SMTP_STARTTLS:false}
+      mail.smtp.starttls.required: ${ZIMEDIS_SMTP_STARTTLS:false}
+      mail.smtp.ssl.checkserveridentity: true
 management:
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 server:
   error:
     include-message: never

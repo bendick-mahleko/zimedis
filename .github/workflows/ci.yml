@@ -20,6 +20,10 @@ jobs:
         with:
           name: backend-sbom
           path: backend/target/classes/META-INF/sbom/application.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/target/site/jacoco/
   frontend:
     runs-on: ubuntu-latest
     steps:
@@ -33,3 +37,18 @@ jobs:
         working-directory: frontend
       - run: npm run typecheck && npm run build
         working-directory: frontend
+  image-security:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --tag "zimedis-${{ matrix.component }}:ci" "./${{ matrix.component }}"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: zimedis-${{ matrix.component }}:ci
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'

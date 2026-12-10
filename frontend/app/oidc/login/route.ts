@@ -7,7 +7,7 @@ export function GET(request: NextRequest) {
   const state = randomBytes(24).toString('base64url');
   const verifier = randomBytes(32).toString('base64url');
   const next = bookingPath(request.nextUrl.searchParams.get('next'));
-  const provider = new URL(next, origin).pathname.startsWith('/booking/provider');
+  const provider = /^\/booking\/(provider|operations)(\/|$)/.test(new URL(next, origin).pathname);
   const url = new URL(oidc() + '/protocol/openid-connect/auth');
   url.search = new URLSearchParams({
     client_id: clientId, redirect_uri: `${origin}/oidc/callback`,

@@ -220,7 +220,7 @@ class BookingService {
                 SELECT 1 FROM booking_delegation d JOIN booking_account patient ON patient.id = d.patient_id
                 WHERE d.patient_id = a.patient_id AND d.caregiver_id = :account AND d.revoked_at IS NULL
                 AND d.scope = 'APPOINTMENT_REQUEST' AND d.expires_at > statement_timestamp()
-                AND patient.consent_version = :consent))
+                AND patient.consent_version = :consent AND patient.suspended_at IS NULL))
             """;
         var statement = db.sql("""
             SELECT a.* FROM appointment a WHERE (CAST(:after AS uuid) IS NULL OR a.id > :after) AND (
@@ -268,7 +268,7 @@ class BookingService {
                 requireConsent(account);
                 ensureActive(a);
                 if (a.slotId() != null) {
-                    if (!liveEnabled) throw conflict("Live scheduling is disabled");
+                    if (!liveActive()) throw conflict("Live scheduling is disabled");
                     if (a.slotId().equals(command.slotId())) throw bad("Choose a different slot");
                     Slot replacement = availableSlot(a.offeringId(), command.slotId());
                     now = now();
@@ -299,7 +299,7 @@ class BookingService {
                 if (a.slotId() != null) {
                     lockSlot(a.offeringId(), a.slotId());
                     pending(a, now());
-                    if (!liveEnabled || a.holdUntil() == null || !a.holdUntil().isAfter(now())) {
+                    if (!liveActive() || a.holdUntil() == null || !a.holdUntil().isAfter(now())) {
                         throw conflict("The slot is no longer held");
                     }
                 }
@@ -335,7 +335,7 @@ class BookingService {
                     ensureActive(a);
                     future(a.alternativeStart(), now);
                     if (a.slotId() != null) {
-                        if (!liveEnabled || a.replacementSlotId() == null) throw conflict("Live scheduling is unavailable");
+                        if (!liveActive() || a.replacementSlotId() == null) throw conflict("Live scheduling is unavailable");
                         lockSlot(a.offeringId(), a.replacementSlotId());
                         Instant confirmedAt = now();
                         reschedulable(a, confirmedAt);
@@ -385,6 +385,7 @@ class BookingService {
             SELECT d.patient_id FROM booking_delegation d JOIN booking_account a ON a.id = d.patient_id
             WHERE d.patient_id = :patient AND d.caregiver_id = :caregiver AND d.scope = 'APPOINTMENT_REQUEST'
               AND d.revoked_at IS NULL AND d.expires_at > clock_timestamp() AND a.consent_version = :consent
+              AND a.suspended_at IS NULL
             """ + (lock ? " FOR SHARE OF d, a" : ""));
         query.param("patient", patient).param("caregiver", caregiver).param("consent", CONSENT_VERSION)
             .query(UUID.class).optional().orElseThrow(BookingService::missing);
@@ -411,8 +412,12 @@ class BookingService {
 
     private Account lookupAccount(String subject, boolean lock) {
         return db.sql("SELECT * FROM booking_account WHERE subject = :subject" + (lock ? " FOR SHARE" : ""))
-            .param("subject", subject).query((rs, row) -> new Account(id(rs, "id"), rs.getString("consent_version"),
-                instant(rs, "consent_at"), CONSENT_VERSION)).optional()
+            .param("subject", subject).query((rs, row) -> {
+                if (rs.getTimestamp("suspended_at") != null) {
+                    throw new ResponseStatusException(FORBIDDEN, "Booking account unavailable");
+                }
+                return new Account(id(rs, "id"), rs.getString("consent_version"), instant(rs, "consent_at"), CONSENT_VERSION);
+            }).optional()
             .orElseGet(() -> new Account(null, null, null, CONSENT_VERSION));
     }
 
@@ -423,6 +428,7 @@ class BookingService {
     }
 
     private Target target(UUID id) {
+        boolean live = liveActive();
         return db.sql("""
             SELECT d.offering_id, d.facility_id, d.service_name, d.facility_name, d.booking_mode,
                    f.tenant_id, p.version, p.terms
@@ -435,16 +441,21 @@ class BookingService {
             """).param("id", id).query((rs, row) -> {
                 String mode = rs.getString("booking_mode");
                 Integer policy = rs.getObject("version", Integer.class);
-                boolean requestable = policy != null && ("REQUEST".equals(mode) || (liveEnabled && "LIVE".equals(mode)));
+                boolean requestable = policy != null && ("REQUEST".equals(mode) || (live && "LIVE".equals(mode)));
                 return new Target(new Offer(id, id(rs, "facility_id"), rs.getString("service_name"),
                     rs.getString("facility_name"), mode, requestable, policy, rs.getString("terms")), id(rs, "tenant_id"));
             }).optional().orElseThrow(BookingService::missing);
     }
 
     private void requireLive(Target target) {
-        if (!liveEnabled || !"LIVE".equals(target.offer().mode()) || !target.offer().requestable()) {
+        if (!"LIVE".equals(target.offer().mode()) || !target.offer().requestable()) {
             throw conflict("Live scheduling is unavailable");
         }
+    }
+
+    private boolean liveActive() {
+        return liveEnabled && db.sql("SELECT enabled FROM operations_feature_flag WHERE code = 'LIVE_BOOKING'")
+            .query(Boolean.class).optional().orElse(false);
     }
 
     private void ensureActive(Appointment a) {

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
+import zw.co.zimedis.core.security.VerifiedIdentity;
 
 @RestController
 @RequestMapping("/api/v1/booking")
@@ -110,12 +110,8 @@ class BookingController {
     }
 
     private static Actor actor(Jwt jwt) {
-        if (jwt == null || jwt.getSubject() == null || jwt.getSubject().isBlank()
-            || jwt.getAudience() == null || !jwt.getAudience().contains("zimedis-booking")
-            || !Boolean.TRUE.equals(jwt.getClaims().get("email_verified"))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Verified booking identity required");
-        }
-        return new Actor(jwt.getSubject(), "2".equals(jwt.getClaimAsString("acr")));
+        var identity = VerifiedIdentity.from(jwt);
+        return new Actor(identity.subject(), identity.mfa());
     }
 
     record Actor(String subject, boolean mfa) {}

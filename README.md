@@ -7,3 +7,5 @@ The concept, requirements, design and build plan are drafts for review. No exter
 See [public discovery](docs/stage-5.md) for Stage 5 setup, publication and verification.
 
 See [appointment requests](docs/stage-6.md) for Stage 6 patient and provider setup.
+
+See [notifications and operations](docs/stage-7.md) for Stage 7 configuration and pilot preparation.
