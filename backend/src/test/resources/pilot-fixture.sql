@@ -18,3 +18,5 @@ INSERT INTO booking_account(id,subject,consent_version,consent_at)
 VALUES ('00000000-0000-0000-0000-000000000821','pilot-patient','1.0',now()-interval '1 minute');
 INSERT INTO notification_preference(account_id,channel,destination,opted_in_at)
 VALUES ('00000000-0000-0000-0000-000000000821','EMAIL','pilot-test@example.test',now()-interval '1 minute');
+INSERT INTO pilot_learning_reviewer(subject,role,expires_at) VALUES
+    ('release-reviewer','PRODUCT',now()+interval '1 day'),('pilot-operator','BUSINESS',now()+interval '1 day');

@@ -18,6 +18,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.dao.DataAccessException;
 
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,7 @@ import zw.co.zimedis.core.directory.DirectoryPolicy;
 import zw.co.zimedis.core.directory.DirectoryPolicy.DataKind;
 import zw.co.zimedis.core.directory.DirectoryPolicy.Freshness;
 import zw.co.zimedis.core.pilot.PilotGate;
+import zw.co.zimedis.core.pilot.PilotDiscoveryMetrics;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -41,14 +43,17 @@ class DiscoveryController {
     private final DiscoveryRepository database;
     private final PilotGate pilot;
     private final MeterRegistry metrics;
+    private final PilotDiscoveryMetrics learning;
 
-    DiscoveryController(DiscoveryRepository database, PilotGate pilot, MeterRegistry metrics) {
+    DiscoveryController(DiscoveryRepository database, PilotGate pilot, MeterRegistry metrics, PilotDiscoveryMetrics learning) {
         this.database = database;
         this.pilot = pilot;
         this.metrics = metrics;
+        this.learning = learning;
     }
 
     @GetMapping("/search")
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
     public Page search(@RequestParam Map<String, String> parameters) {
         Search filters = new Search(parameters);
         boolean maps = pilot.status().maps();
@@ -57,15 +62,29 @@ class DiscoveryController {
         List<DiscoveryRepository.Offering> rows = database.search(filters, maps ? filters.origin : null, now, maps);
         boolean hasNext = rows.size() > filters.limit;
         List<DiscoveryRepository.Offering> page = rows.subList(0, Math.min(rows.size(), filters.limit));
-        var result = new Page(details(page, now), hasNext ? cursor(page.getLast().id()) : null, now);
+        UUID journey = null;
+        if ("true".equals(parameters.get("measure"))) {
+            try {
+                journey = learning.impression(page.stream().map(DiscoveryRepository.Offering::id).toList());
+            } catch (DataAccessException ex) {
+                metrics.counter("zimedis.pilot.measurement.failures").increment();
+            }
+        }
+        var result = new Page(details(page, now), hasNext ? cursor(page.getLast().id()) : null, now, journey);
         metrics.counter("zimedis.discovery.search", "result", page.isEmpty() ? "empty" : "matched").increment();
         return result;
     }
 
     @GetMapping("/service-offerings/{id}")
-    public Listing profile(@PathVariable UUID id) {
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    public Listing profile(@PathVariable UUID id, @RequestParam(required = false) UUID journey) {
         var rows = database.offerings(List.of(id), null, pilot.status().maps());
         if (rows.isEmpty()) throw new ResponseStatusException(NOT_FOUND, "Listing unavailable");
+        try {
+            learning.profileOpened(journey, id);
+        } catch (DataAccessException ex) {
+            metrics.counter("zimedis.pilot.measurement.failures").increment();
+        }
         return details(rows, database.now()).getFirst();
     }
 
@@ -90,7 +109,8 @@ class DiscoveryController {
             throw new ResponseStatusException(UNPROCESSABLE_ENTITY, "Select offerings for the same service");
         }
         Instant now = database.now();
-        BigDecimal priceBound = database.priceBound(RankingPolicy.VERSION, service, currency, feeType);
+        String version = learning.rankingVersion();
+        BigDecimal priceBound = database.priceBound(version, service, currency, feeType);
         List<Ranked> results = new ArrayList<>();
         for (Listing listing : details(rows, now)) {
             if (request.verified() && listing.registrationFreshness() != Freshness.CURRENT) {
@@ -107,7 +127,7 @@ class DiscoveryController {
         results.sort(Comparator.comparingDouble((Ranked r) -> r.score().total()).reversed()
             .thenComparing(Comparator.comparingInt((Ranked r) -> r.score().known()).reversed())
             .thenComparing(r -> r.listing().offering().id()));
-        return new Comparison(RankingPolicy.VERSION, currency, feeType, priceBound, weights, results, now);
+        return new Comparison(version, currency, feeType, priceBound, weights, results, now);
     }
 
     private List<Listing> details(List<DiscoveryRepository.Offering> rows, Instant now) {
@@ -255,7 +275,7 @@ class DiscoveryController {
                    List<PriceDetail> prices, List<AidDetail> aid) {}
     record PriceDetail(DiscoveryRepository.Price price, Freshness freshness) {}
     record AidDetail(DiscoveryRepository.Aid aid, Freshness freshness) {}
-    record Page(List<Listing> results, String next, Instant retrievedAt) {}
+    record Page(List<Listing> results, String next, Instant retrievedAt, UUID journey) {}
     record Ranked(Listing listing, PriceDetail comparisonPrice, List<AidDetail> selectedAid, RankingPolicy.Score score) {}
     record Comparison(String policyVersion, String currency, String feeType, BigDecimal priceUpperBound,
                       Weights weights, List<Ranked> results, Instant retrievedAt) {}

@@ -19,10 +19,11 @@ export function AidLabel({ entry }: { entry: Aid }) {
     {' · checked '}{date(aid.verifiedAt)}{' · '}{entry.freshness.toLowerCase()}{' · '}{aid.sourceName}</>;
 }
 
-export function ListingCard({ item, select = false }: { item: Listing; select?: boolean }) {
+export function ListingCard({ item, select = false, journey }: { item: Listing; select?: boolean; journey?: string | null }) {
   const { offering: o } = item;
   return <article className="card">
-    <h3><Link href={`/offerings/${o.id}`}>{o.serviceName} at {o.facilityName}</Link></h3>
+    <h3><Link prefetch={journey ? false : undefined} href={`/offerings/${o.id}${journey ? `?journey=${journey}` : ''}`}>
+      {o.serviceName} at {o.facilityName}</Link></h3>
     <p>{o.practitionerName && <>{o.practitionerId
       ? <Link href={`/practitioners/${o.practitionerId}`}>{o.practitionerName}</Link> : o.practitionerName}{' · '}</>}
       {o.locality}, {o.province}</p>

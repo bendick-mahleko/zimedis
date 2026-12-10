@@ -11,3 +11,5 @@ See [appointment requests](docs/stage-6.md) for Stage 6 patient and provider set
 See [notifications and operations](docs/stage-7.md) for Stage 7 configuration and pilot preparation.
 
 See the [controlled pilot runbook](docs/stage-8.md) for Stage 8 rollout and release decisions.
+
+See [pilot measurement and iteration](docs/stage-9.md) for Stage 9 feedback, assurance and decision workflows.

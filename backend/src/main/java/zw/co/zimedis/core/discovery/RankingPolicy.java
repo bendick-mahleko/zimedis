@@ -7,7 +7,6 @@ import java.util.List;
 import zw.co.zimedis.core.directory.DirectoryPolicy.Freshness;
 
 final class RankingPolicy {
-    static final String VERSION = "1.0";
     private static final double DISTANCE_BOUND_KM = 50;
 
     private RankingPolicy() {}

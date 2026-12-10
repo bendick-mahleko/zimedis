@@ -21,6 +21,7 @@ export default async function ProviderPilot({ searchParams }: { searchParams: Pr
   return <main id="main">
     <BookingNav signedIn={facilities.status !== 401} />
     <h1>Pilot participation</h1>
+    <p><a href="/booking/feedback?audience=provider">Give provider feedback</a></p>
     {value(query, 'notice') === 'updated' ? <p role="status">Pilot application recorded.</p> : <Notice notice={value(query, 'notice')} />}
     {!pilot?.onboarding && <p>New pilot applications are closed.</p>}
     {facilities.status === 401 || facilities.status === 403 ? <SignIn next="/booking/provider/pilot" provider />

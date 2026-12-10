@@ -28,7 +28,7 @@ export type Aid = {
   freshness: string;
 };
 
-export type SearchPage = { results: Listing[]; next: string | null; retrievedAt: string };
+export type SearchPage = { results: Listing[]; next: string | null; retrievedAt: string; journey?: string | null };
 export type Comparison = {
   policyVersion: string;
   priceUpperBound: number | null;

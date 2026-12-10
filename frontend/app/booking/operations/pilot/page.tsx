@@ -75,7 +75,9 @@ export default async function PilotOperations({ searchParams }: { searchParams: 
   const notice = value(params, 'notice');
   const active = phase === 'OPEN' || phase === 'PREVIEW';
   return <main id="main">
-    <BookingNav signedIn={result.status !== 401} /><Link href="/booking/operations">Operations</Link>
+    <BookingNav signedIn={result.status !== 401} /><div className="actions">
+      <Link href="/booking/operations">Operations</Link><Link href="/booking/operations/learning">Pilot measurement and iteration</Link>
+    </div>
     <h1>Pilot release</h1>
     {notice === 'pilotConflict' ? <p className="card" role="status">Decision blocked. Check the current phase,
       readiness evidence, cohort approvals, daily review and open incidents before retrying.</p>

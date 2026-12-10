@@ -262,6 +262,21 @@ class PilotController {
     }
 
     private void approveFacility(UUID id, String actor, String evidence) {
+        boolean expansion = db.sql("""
+            SELECT EXISTS (SELECT 1 FROM pilot_release_event WHERE action='CONTINUE')
+                AND NOT EXISTS (SELECT 1 FROM pilot_facility_approval a JOIN pilot_eligible_facility f ON f.id=a.facility_id
+                    WHERE a.facility_id=:id AND a.revoked_at IS NULL AND a.tenant_id=f.tenant_id
+                        AND a.locality_id=f.locality_id AND a.province_id=f.province_id)
+            """).param("id", id).query(Boolean.class).single();
+        if (expansion) {
+            requireReady();
+            if (!db.sql("""
+                SELECT coalesce((SELECT outcome='SCALE' AND period_end >= %s - 89 FROM pilot_learning_decision
+                    WHERE decided_at IS NOT NULL ORDER BY decided_at DESC,id DESC LIMIT 1),false)
+                """.formatted(LOCAL_DAY)).query(Boolean.class).single()) {
+                throw conflict("Expansion after pilot continuation requires a current signed scale decision");
+            }
+        }
         changed(db.sql("""
             INSERT INTO pilot_facility_approval(facility_id,tenant_id,locality_id,province_id,evidence,approved_by)
             SELECT id,tenant_id,locality_id,province_id,:evidence,:actor FROM pilot_eligible_facility WHERE id=:id

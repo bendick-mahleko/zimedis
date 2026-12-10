@@ -12,7 +12,9 @@ export default async function Profile({ params, searchParams }: {
   const { kind, id } = await params;
   if (!identifier.test(id)) notFound();
   if (kind === 'offerings') {
-    const [result, status] = await Promise.all([discovery<Listing>(`/api/v1/service-offerings/${id}`), pilotStatus()]);
+    const journey = value(await searchParams, 'journey');
+    const path = `/api/v1/service-offerings/${id}${identifier.test(journey) ? `?journey=${journey}` : ''}`;
+    const [result, status] = await Promise.all([discovery<Listing>(path), pilotStatus()]);
     if (result.status === 404) notFound();
     return result.data ? <Offering item={result.data} status={status} /> : <Unavailable />;
   }

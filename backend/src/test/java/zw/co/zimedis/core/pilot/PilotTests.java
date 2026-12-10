@@ -47,6 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Sql({"/discovery-fixture.sql", "/booking-fixture.sql", "/pilot-fixture.sql"})
 class PilotTests {
     private static final String BASE = "/api/v1/pilot";
+    private static final String LEARNING = BASE + "/learning";
     private static final String FACILITY = "00000000-0000-0000-0000-00000000002";
     private static final String OFFERING = "00000000-0000-0000-0000-00000000010";
     private static final PostgreSQLContainer<?> DATABASE = new PostgreSQLContainer<>(
@@ -130,6 +131,7 @@ class PilotTests {
         api.perform(get("/api/v1/booking/offerings/" + OFFERING + "2" + "/slots").with(patient)).andExpect(status().isConflict());
         String appointment = json.readTree(book(patient, request).andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("PENDING")).andReturn().getResponse().getContentAsString()).path("id").asText();
+        exerciseLearning(authority, operator, patient, provider, foreign, appointment);
         assertMessageCap();
         command(authority, "CONTINUE", null, Map.of()).andExpect(status().isConflict());
         command(operator, "DAILY_REVIEW", null, Map.of("review", Map.of(
@@ -151,6 +153,82 @@ class PilotTests {
         command(authority, "START_PREVIEW", null, Map.of()).andExpect(status().isNoContent());
         command(authority, "REVIEW_CHECK", "RECOVERY_AND_ROLLBACK", Map.of("passed", false)).andExpect(status().isNoContent());
         api.perform(get(BASE + "/status")).andExpect(status().isOk()).andExpect(jsonPath("$.phase").value("PAUSED"));
+    }
+
+    private void exerciseLearning(RequestPostProcessor authority, RequestPostProcessor operator, RequestPostProcessor patient,
+                                  RequestPostProcessor provider, RequestPostProcessor foreign, String appointment) throws Exception {
+        var measured = api.perform(get("/api/v1/search").param("measure", "true").param("facility", "Example Clinic 1"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.results", hasSize(1))).andReturn();
+        String journey = json.readTree(measured.getResponse().getContentAsString()).path("journey").asText();
+        api.perform(get("/api/v1/service-offerings/" + OFFERING + "2").param("journey", journey)).andExpect(status().isOk());
+        api.perform(get(LEARNING + "/dashboard").with(operator)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.metrics.searches_opening_profile").value(0));
+        for (int i = 0; i < 2; i++) {
+            api.perform(get("/api/v1/service-offerings/" + OFFERING + "1").param("journey", journey)).andExpect(status().isOk());
+        }
+        api.perform(get("/api/v1/search").param("measure", "true").param("facility", "Unlisted test clinic"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.results", hasSize(0)));
+        api.perform(get(LEARNING + "/dashboard").with(patient)).andExpect(status().isForbidden());
+        learning(patient, "/feedback", Map.of("audience", "PATIENT", "topic", "SEARCH", "experience", "DIFFICULT"))
+            .andExpect(status().isNoContent());
+        learning(patient, "/feedback", Map.of("audience", "PATIENT", "topic", "SEARCH", "experience", "EASY"))
+            .andExpect(status().isNoContent());
+        var providerFeedback = Map.of("audience", "PROVIDER", "topic", "BOOKING", "experience", "MIXED");
+        learning(foreign, "/feedback", providerFeedback).andExpect(status().isForbidden());
+        learning(provider, "/feedback", providerFeedback).andExpect(status().isNoContent());
+        api.perform(post("/api/v1/booking/appointments/" + appointment + "/provider-action").with(provider)
+            .contentType("application/json").content("{\"action\":\"CONFIRM\",\"version\":0}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        String day = db.sql("SELECT (clock_timestamp() AT TIME ZONE 'Africa/Harare')::date").query(LocalDate.class).single().toString();
+        learning(operator, "/observation", Map.of("day", day, "supportContacts", 2, "supportMinutes", 12,
+            "uptimeUp", 9, "uptimeSamples", 10, "evidence", "Synthetic monitor and support log")).andExpect(status().isNoContent());
+        api.perform(get(LEARNING + "/dashboard").param("start", day).param("end", day).with(operator))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.metrics.measured_searches").value(2))
+            .andExpect(jsonPath("$.metrics.empty_searches").value(1))
+            .andExpect(jsonPath("$.metrics.searches_opening_profile").value(1))
+            .andExpect(jsonPath("$.metrics.booking_requests").value(1)).andExpect(jsonPath("$.metrics.confirmed_requests").value(1))
+            .andExpect(jsonPath("$.metrics.responded_requests").value(1)).andExpect(jsonPath("$.metrics.support_minutes").value(12))
+            .andExpect(jsonPath("$.metrics.uptime_up_samples").value(9)).andExpect(jsonPath("$.feedback", hasSize(2)))
+            .andExpect(jsonPath("$.feedback[0].experience").value("EASY")).andExpect(jsonPath("$.feedback[0].responses").value(1));
+        Map<String, String> scale = Map.of("outcome", "SCALE", "start", day, "end", day, "evidence", "Synthetic analysis");
+        learning(operator, "/decisions", scale).andExpect(status().isConflict());
+        learning(operator, "/assurance", Map.of("securityReview", "Security test", "privacyReview", "Privacy review",
+            "restoreExercise", "Restore test", "riskRegister", "Risks", "dpia", "DPIA note", "threatModel", "Threat analysis",
+            "procedures", "Operating notes")).andExpect(status().isNoContent());
+        for (String category : List.of("DATA_QUALITY", "PROVIDER_OPERATIONS", "RANKING")) {
+            learning(operator, "/improvements", Map.of("category", category, "summary", "Synthetic " + category, "owner", "Pilot team",
+                "dueOn", day, "evidence", "Sample finding")).andExpect(status().isNoContent());
+            UUID item = db.sql("SELECT id FROM pilot_improvement WHERE category=:category").param("category", category).query(UUID.class).single();
+            learning(operator, "/improvements/" + item + "/verify", Map.of("evidence", "Synthetic acceptance evidence"))
+                .andExpect(status().isNoContent());
+        }
+        UUID ranking = db.sql("SELECT id FROM pilot_improvement WHERE category='RANKING'").query(UUID.class).single();
+        var tuning = Map.of("serviceId", "00000000-0000-0000-0000-000000000011", "currency", "USD",
+            "feeType", "INITIAL", "upperAmount", 200, "improvementId", ranking.toString(), "evidence", "Observed sample price range");
+        learning(operator, "/ranking", tuning).andExpect(status().isForbidden());
+        learning(authority, "/ranking", tuning).andExpect(status().isNoContent());
+        var comparison = post("/api/v1/comparisons").contentType("application/json")
+            .content("{\"offeringIds\":[\"%s1\",\"%s2\"]}".formatted(OFFERING, OFFERING));
+        api.perform(comparison).andExpect(status().isOk()).andExpect(jsonPath("$.policyVersion").value("1.1"))
+            .andExpect(jsonPath("$.priceUpperBound").value(200));
+        learning(authority, "/ranking/1.0/activate", Map.of("evidence", "Synthetic rollback"))
+            .andExpect(status().isNoContent());
+        api.perform(comparison).andExpect(status().isOk()).andExpect(jsonPath("$.policyVersion").value("1.0"))
+            .andExpect(jsonPath("$.priceUpperBound").value(100));
+        learning(operator, "/decisions", scale).andExpect(status().isNoContent());
+        UUID decision = db.sql("SELECT id FROM pilot_learning_decision").query(UUID.class).single();
+        String sign = "/decisions/" + decision + "/sign";
+        learning(operator, sign, Map.of("evidence", "Synthetic business sign-off")).andExpect(status().isNoContent());
+        learning(operator, sign, Map.of("evidence", "Synthetic duplicate")).andExpect(status().isConflict());
+        learning(authority, sign, Map.of("evidence", "Synthetic product sign-off")).andExpect(status().isNoContent());
+        api.perform(get(LEARNING + "/dashboard").with(operator)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.decisions[0].decided_at").exists())
+            .andExpect(jsonPath("$.decisions[0].signed_business").value(true)).andExpect(jsonPath("$.decisions[0].signed_product").value(true));
+        api.perform(get(BASE + "/status")).andExpect(status().isOk()).andExpect(jsonPath("$.phase").value("OPEN"));
+    }
+
+    private ResultActions learning(RequestPostProcessor actor, String path, Map<String, ?> body) throws Exception {
+        return api.perform(post(LEARNING + path).with(actor).contentType("application/json").content(json.writeValueAsString(body)));
     }
 
     private void assertMessageCap() throws Exception {

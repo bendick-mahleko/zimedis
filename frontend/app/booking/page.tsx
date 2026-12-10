@@ -18,6 +18,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   return <main id="main">
     <BookingNav signedIn={account.status !== 401} />
     <h1>Patient booking portal</h1>
+    <p><Link href="/booking/feedback">Give pilot feedback</Link></p>
     <Notice notice={value(params, 'notice')} />
     {account.status === 401 && <><p>Verify your email when registering to use appointment requests.</p>
       <SignIn next="/booking" /></>}
