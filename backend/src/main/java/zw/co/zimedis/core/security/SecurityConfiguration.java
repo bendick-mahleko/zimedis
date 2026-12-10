@@ -39,10 +39,11 @@ class SecurityConfiguration {
                 new AntPathRequestMatcher("/api/v1/booking/**", "POST"),
                 new AntPathRequestMatcher("/api/v1/notifications/preferences", "POST"),
                 new AntPathRequestMatcher("/api/v1/notifications/sms-receipts", "POST"),
-                new AntPathRequestMatcher("/api/v1/operations/command", "POST")))
+                new AntPathRequestMatcher("/api/v1/operations/command", "POST"),
+                new AntPathRequestMatcher("/api/v1/pilot/**", "POST")))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/search", "/api/v1/service-offerings/{id}").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/search", "/api/v1/service-offerings/{id}", "/api/v1/pilot/status").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/comparisons").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/notifications/sms-receipts").permitAll()
                 .anyRequest().authenticated())

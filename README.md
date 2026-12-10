@@ -9,3 +9,5 @@ See [public discovery](docs/stage-5.md) for Stage 5 setup, publication and verif
 See [appointment requests](docs/stage-6.md) for Stage 6 patient and provider setup.
 
 See [notifications and operations](docs/stage-7.md) for Stage 7 configuration and pilot preparation.
+
+See the [controlled pilot runbook](docs/stage-8.md) for Stage 8 rollout and release decisions.

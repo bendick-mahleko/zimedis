@@ -16,22 +16,25 @@ import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import zw.co.zimedis.core.pilot.PilotGate;
 
 @Repository
 class DiscoveryRepository {
     private static final String POINT = "ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography";
     private final JdbcClient jdbc;
+    private final PilotGate pilot;
 
-    DiscoveryRepository(JdbcClient jdbc) {
+    DiscoveryRepository(JdbcClient jdbc, PilotGate pilot) {
         this.jdbc = jdbc;
+        this.pilot = pilot;
     }
 
     Instant now() {
         return jdbc.sql("SELECT statement_timestamp()").query(java.sql.Timestamp.class).single().toInstant();
     }
 
-    List<Offering> search(DiscoveryController.Search filters, DiscoveryController.Origin origin, Instant now) {
-        StringBuilder sql = new StringBuilder(select(origin));
+    List<Offering> search(DiscoveryController.Search filters, DiscoveryController.Origin origin, Instant now, boolean maps) {
+        StringBuilder sql = new StringBuilder(select(origin, maps));
         sql.append(" WHERE true");
         var params = new HashMap<String, Object>();
         if (filters.q != null) {
@@ -99,8 +102,8 @@ class DiscoveryRepository {
         return query(sql.toString(), origin).params(params).query(DiscoveryRepository::offering).list();
     }
 
-    List<Offering> offerings(List<UUID> ids, DiscoveryController.Origin origin) {
-        return query(select(origin) + " WHERE d.offering_id IN (:ids)", origin)
+    List<Offering> offerings(List<UUID> ids, DiscoveryController.Origin origin, boolean maps) {
+        return query(select(origin, maps) + " WHERE d.offering_id IN (:ids)", origin)
             .param("ids", ids).query(DiscoveryRepository::offering).list();
     }
 
@@ -132,10 +135,11 @@ class DiscoveryRepository {
             .param("feeType", feeType).query(BigDecimal.class).optional().orElse(null);
     }
 
-    private static String select(DiscoveryController.Origin origin) {
+    private String select(DiscoveryController.Origin origin, boolean maps) {
         String distance = origin == null ? "NULL::double precision" : "ST_Distance(d.location, " + POINT + ") / 1000";
-        return "SELECT d.*, ST_Y(d.location::geometry) AS latitude, ST_X(d.location::geometry) AS longitude, "
-            + distance + " AS distance_km FROM public_discovery_offering d";
+        String coordinates = maps ? "ST_Y(d.location::geometry) AS latitude, ST_X(d.location::geometry) AS longitude, "
+            : "NULL::double precision AS latitude, NULL::double precision AS longitude, ";
+        return "SELECT d.*, " + coordinates + distance + " AS distance_km FROM " + pilot.directoryView() + " d";
     }
 
     private JdbcClient.StatementSpec query(String sql, DiscoveryController.Origin origin) {

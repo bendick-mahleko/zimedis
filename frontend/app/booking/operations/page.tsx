@@ -77,6 +77,7 @@ export default async function Operations({ searchParams }: { searchParams: Promi
       : summary.data ? <>
         <nav className="actions" aria-label="Operations sections">
           <Link href="/booking/operations" aria-current={!group ? 'page' : undefined}>Summary</Link>
+          <Link href="/booking/operations/pilot">Pilot release</Link>
           {Object.entries(groups).map(([key, title]) =>
             <Link key={key} href={`?kind=${key}`} aria-current={group === key ? 'page' : undefined}>{title}</Link>)}
         </nav>

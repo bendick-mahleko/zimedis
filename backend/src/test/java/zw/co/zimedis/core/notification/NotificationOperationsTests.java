@@ -45,6 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
+    "zimedis.pilot.enforced=false",
     "zimedis.notifications.enabled=true", "zimedis.notifications.poll-ms=3600000",
     "zimedis.notifications.sms-receipt-secret=01234567890123456789012345678901",
     "zimedis.monitoring.scrape-token=01234567890123456789012345678902"

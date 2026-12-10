@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { bookingMode, date, discovery, identifier, Listing, Params, SearchPage, value } from '../../discovery';
 import { AidLabel, ListingCard, MapView, PriceLabel } from '../../listing';
+import { pilotStatus, PilotStatus } from '../../pilot-status';
 
 const groupKeys = { facilities: 'facilityId', practitioners: 'practitionerId', services: 'serviceId' } as const;
 
@@ -11,9 +12,9 @@ export default async function Profile({ params, searchParams }: {
   const { kind, id } = await params;
   if (!identifier.test(id)) notFound();
   if (kind === 'offerings') {
-    const result = await discovery<Listing>(`/api/v1/service-offerings/${id}`);
+    const [result, status] = await Promise.all([discovery<Listing>(`/api/v1/service-offerings/${id}`), pilotStatus()]);
     if (result.status === 404) notFound();
-    return result.data ? <Offering item={result.data} /> : <Unavailable />;
+    return result.data ? <Offering item={result.data} status={status} /> : <Unavailable />;
   }
   if (!Object.hasOwn(groupKeys, kind)) notFound();
   const key = groupKeys[kind as keyof typeof groupKeys];
@@ -44,7 +45,7 @@ function Unavailable() {
   return <main id="main"><h1>Directory temporarily unavailable</h1><Link href="/">Return to search</Link></main>;
 }
 
-function Offering({ item }: { item: Listing }) {
+function Offering({ item, status }: { item: Listing; status?: PilotStatus }) {
   const { offering: o } = item;
   return <main id="main">
     <Link href="/">Search the directory</Link>
@@ -71,8 +72,9 @@ function Offering({ item }: { item: Listing }) {
           {o.registrationCheckedAt && ` · ${date(o.registrationCheckedAt)}`}</dd>
         <dt>Published</dt><dd>{date(o.publishedAt)} · {o.sourceName}</dd>
       </dl>
-      {o.bookingMode === 'REQUEST' && <Link href={`/booking/request/${o.id}`}>Request an appointment</Link>}
-      {o.bookingMode === 'LIVE' && <Link href={`/booking/request/${o.id}`}>Check booking options</Link>}
+      {status?.booking && o.bookingMode === 'REQUEST' && <Link href={`/booking/request/${o.id}`}>Request an appointment</Link>}
+      {status?.phase === 'DEVELOPMENT' && o.bookingMode === 'LIVE' && <Link href={`/booking/request/${o.id}`}>Check booking options</Link>}
+      {!status?.booking && <p>New requests are closed. <Link href="/status">Check service status</Link>.</p>}
     </div>
     <h2>Prices</h2>
     {item.prices.length ? <ul>{item.prices.map((entry, index) => <li key={index}><PriceLabel entry={entry} /></li>)}</ul>
@@ -81,7 +83,7 @@ function Offering({ item }: { item: Listing }) {
     {item.aid.length ? <ul>{item.aid.map(entry => <li key={entry.aid.planId}><AidLabel entry={entry} /></li>)}</ul>
       : <p>No plans reported.</p>}
     <p>Confirm coverage and possible shortfalls with the provider and your medical aid society.</p>
-    <MapView items={[item]} />
+    {status?.maps && <MapView items={[item]} />}
   </main>;
 }
 

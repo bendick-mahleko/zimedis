@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
+import zw.co.zimedis.core.pilot.PilotGate;
 
 @Component
 class NotificationWorker {
@@ -17,8 +18,9 @@ class NotificationWorker {
     private final MeterRegistry metrics;
     private final boolean enabled;
     private final String bookingUrl;
+    private final PilotGate pilot;
 
-    NotificationWorker(JdbcClient db, TransactionTemplate tx, DeliveryTransport transport, MeterRegistry metrics,
+    NotificationWorker(JdbcClient db, TransactionTemplate tx, DeliveryTransport transport, MeterRegistry metrics, PilotGate pilot,
                        @Value("${zimedis.notifications.enabled:false}") boolean enabled,
                        @Value("${zimedis.notifications.booking-url:http://localhost:3000/booking}") String bookingUrl) {
         this.db = db;
@@ -27,6 +29,7 @@ class NotificationWorker {
         this.metrics = metrics;
         this.enabled = enabled;
         this.bookingUrl = bookingUrl;
+        this.pilot = pilot;
         var uri = java.net.URI.create(bookingUrl);
         if (uri.getHost() == null || uri.getRawUserInfo() != null || uri.getRawQuery() != null
             || !("https".equals(uri.getScheme()) || ("http".equals(uri.getScheme())
@@ -39,13 +42,21 @@ class NotificationWorker {
     public void run() {
         if (!enabled) return;
         tx.executeWithoutResult(status -> {
-            if (permitted()) {
+            if (permitted() && (!pilot.enforced() || pilot.lockForChange().messaging())) {
                 prepare();
                 recoverLeases();
             }
         });
         for (int i = 0; i < 10; i++) {
-            Job job = tx.execute(status -> permitted() ? claim() : null);
+            Job job = tx.execute(status -> {
+                if (!permitted() || (pilot.enforced() && !pilot.lockForChange().messaging())) return null;
+                Job candidate = claim();
+                if (candidate != null && !pilot.reserveMessage()) {
+                    status.setRollbackOnly();
+                    return null;
+                }
+                return candidate;
+            });
             if (job == null) return;
             String destination = currentDestination(job);
             var outcome = destination == null ? new DeliveryTransport.Result("SUPPRESSED", null, null)
@@ -116,6 +127,10 @@ class NotificationWorker {
     }
 
     private String currentDestination(Job job) {
+        String cohort = pilot.enforced() ? """
+              AND EXISTS (SELECT 1 FROM pilot_public_offering v WHERE v.offering_id = a.offering_id AND v.facility_id = a.facility_id)
+              AND EXISTS (SELECT 1 FROM pilot_release WHERE phase = 'OPEN' AND messaging_enabled)
+            """ : "";
         return db.sql("""
             SELECT p.destination FROM notification_delivery d JOIN appointment a ON a.id = d.appointment_id
             JOIN outbox_event e ON e.id = d.outbox_id
@@ -125,7 +140,7 @@ class NotificationWorker {
               AND b.suspended_at IS NULL AND b.consent_at <= e.created_at
               AND ((d.reminder_start IS NULL AND e.created_at > statement_timestamp() - interval '24 hours')
                 OR (a.status = 'CONFIRMED' AND a.preferred_start = d.reminder_start AND a.preferred_start > statement_timestamp()))
-            """).param("id", job.id()).param("lease", job.lease()).query(String.class).optional().orElse(null);
+            """ + cohort).param("id", job.id()).param("lease", job.lease()).query(String.class).optional().orElse(null);
     }
 
     private void finish(Job job, DeliveryTransport.Result outcome) {

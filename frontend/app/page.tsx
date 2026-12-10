@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { discovery, Params, SearchPage, value } from './discovery';
 import { ListingCard, MapView } from './listing';
+import { PilotBanner, pilotStatus } from './pilot-status';
 
 const basic = [
   ['q', 'Service, provider, or place'], ['province', 'Province'], ['district', 'District'], ['specialty', 'Specialty'],
@@ -21,12 +22,16 @@ const comparisonKeys = ['currency', 'feeType', 'aidPlan', 'latitude', 'longitude
 
 export default async function Home({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
+  const status = await pilotStatus();
+  if (!status?.directory) return <main id="main"><h1>Find healthcare in Zimbabwe</h1><PilotBanner status={status} />
+    <p><Link href="/booking">Review existing appointments</Link></p></main>;
   const query = new URLSearchParams();
   for (const key of keys) {
+    if (!status.maps && ['latitude', 'longitude', 'radiusKm'].includes(key)) continue;
     const selected = value(params, key);
     if (selected) query.set(key, selected);
   }
-  const map = value(params, 'view') === 'map';
+  const map = status.maps && value(params, 'view') === 'map';
   const result = await discovery<SearchPage>(`/api/v1/search?${query}`);
   const mapQuery = new URLSearchParams(query);
   mapQuery.set('view', 'map');
@@ -38,6 +43,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
   return <main id="main">
     <header className="hero"><h1>Find healthcare in Zimbabwe</h1>
       <p>Search providers and facilities by location, specialty, price, or medical aid.</p></header>
+    {status.phase !== 'DEVELOPMENT' && <PilotBanner status={status} />}
     <form action="/" method="get" className="card filters" aria-label="Search filters">
       {map && <input type="hidden" name="view" value="map" />}
       <div className="grid">{basic.map(([key, label]) => <label key={key}>{label}
@@ -56,14 +62,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
           <label>Fee type <select name="feeType" defaultValue={value(params, 'feeType') || 'INITIAL'}>
             <option value="INITIAL">Initial</option><option value="FOLLOW_UP">Follow-up</option></select></label>
         </div>
-        <fieldset><legend>Distance from coordinates (optional)</legend>
+        {status.maps && <fieldset><legend>Distance from coordinates (optional)</legend>
           <p>Enter coordinates manually or leave them blank to search by place.</p>
           <div className="grid">
             <label>Latitude <input type="number" step="any" name="latitude" min="-90" max="90" defaultValue={value(params, 'latitude')} /></label>
             <label>Longitude <input type="number" step="any" name="longitude" min="-180" max="180" defaultValue={value(params, 'longitude')} /></label>
             <label>Radius (km) <input type="number" step="any" name="radiusKm" min="0.001" max="500" defaultValue={value(params, 'radiusKm')} /></label>
           </div>
-        </fieldset>
+        </fieldset>}
         <label className="check"><input type="checkbox" name="verified" value="true"
           defaultChecked={value(params, 'verified') === 'true'} /> Current registration checks only</label>
       </details>
@@ -77,10 +83,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
       {result.data && result.data.results.length === 0 && <p>No published listings match. Try removing a filter,
         searching the wider province, or using a shorter search term. <Link href="/">Show all listings</Link></p>}
       {result.data && result.data.results.length > 0 && <>
-        <nav className="actions" aria-label="Result views">
+        {status.maps && <nav className="actions" aria-label="Result views">
           <Link href={`/?${query}#results`} aria-current={!map ? 'page' : undefined}>List view</Link>
           <Link href={`/?${mapQuery}#results`} aria-current={map ? 'page' : undefined}>Map and list view</Link>
-        </nav>
+        </nav>}
         {map && <MapView items={result.data.results} />}
         <form action="/compare" method="get">
           <p>Select two to four offerings for the same service.</p>

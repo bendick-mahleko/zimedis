@@ -11,6 +11,7 @@ export default async function ProviderQueue({ searchParams }: { searchParams: Pr
   return <main id="main">
     <BookingNav signedIn={page.status !== 401} />
     <h1>Provider appointment queue</h1>
+    <p><Link href="/booking/provider/pilot">Pilot participation</Link></p>
     <Notice notice={value(params, 'notice')} />
     {page.status === 401 || page.status === 403 ? <><p>Use your provider or receptionist account.</p>
       <SignIn next="/booking/provider" provider /></>

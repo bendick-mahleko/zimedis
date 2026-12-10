@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"zimedis.booking.live-enabled=true", "zimedis.booking.sweep-delay-ms=3600000"})
+@SpringBootTest(properties = {"zimedis.pilot.enforced=false", "zimedis.booking.live-enabled=true", "zimedis.booking.sweep-delay-ms=3600000"})
 @AutoConfigureMockMvc
 @DirtiesContext
 @EnabledIfEnvironmentVariable(named = "ZIMEDIS_TEST_POSTGIS", matches = "true")

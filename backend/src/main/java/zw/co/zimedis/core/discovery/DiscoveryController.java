@@ -17,6 +17,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import io.micrometer.core.instrument.MeterRegistry;
 
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,30 +32,39 @@ import org.springframework.web.server.ResponseStatusException;
 import zw.co.zimedis.core.directory.DirectoryPolicy;
 import zw.co.zimedis.core.directory.DirectoryPolicy.DataKind;
 import zw.co.zimedis.core.directory.DirectoryPolicy.Freshness;
+import zw.co.zimedis.core.pilot.PilotGate;
 
 @RestController
 @RequestMapping("/api/v1")
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 class DiscoveryController {
     private final DiscoveryRepository database;
+    private final PilotGate pilot;
+    private final MeterRegistry metrics;
 
-    DiscoveryController(DiscoveryRepository database) {
+    DiscoveryController(DiscoveryRepository database, PilotGate pilot, MeterRegistry metrics) {
         this.database = database;
+        this.pilot = pilot;
+        this.metrics = metrics;
     }
 
     @GetMapping("/search")
     public Page search(@RequestParam Map<String, String> parameters) {
         Search filters = new Search(parameters);
+        boolean maps = pilot.status().maps();
+        if (!maps && filters.radiusKm != null) throw invalid("Distance filters are unavailable");
         Instant now = database.now();
-        List<DiscoveryRepository.Offering> rows = database.search(filters, filters.origin, now);
+        List<DiscoveryRepository.Offering> rows = database.search(filters, maps ? filters.origin : null, now, maps);
         boolean hasNext = rows.size() > filters.limit;
         List<DiscoveryRepository.Offering> page = rows.subList(0, Math.min(rows.size(), filters.limit));
-        return new Page(details(page, now), hasNext ? cursor(page.getLast().id()) : null, now);
+        var result = new Page(details(page, now), hasNext ? cursor(page.getLast().id()) : null, now);
+        metrics.counter("zimedis.discovery.search", "result", page.isEmpty() ? "empty" : "matched").increment();
+        return result;
     }
 
     @GetMapping("/service-offerings/{id}")
     public Listing profile(@PathVariable UUID id) {
-        var rows = database.offerings(List.of(id), null);
+        var rows = database.offerings(List.of(id), null, pilot.status().maps());
         if (rows.isEmpty()) throw new ResponseStatusException(NOT_FOUND, "Listing unavailable");
         return details(rows, database.now()).getFirst();
     }
@@ -72,7 +82,8 @@ class DiscoveryController {
         Origin origin = Origin.of(request.latitude(), request.longitude());
         Weights weights = request.weights() == null ? Weights.DEFAULT : request.weights();
         if (!weights.valid()) throw invalid("The five weights must be integers from 0 to 100 and sum to 100");
-        var rows = database.offerings(ids, origin);
+        boolean maps = pilot.status().maps();
+        var rows = database.offerings(ids, maps ? origin : null, maps);
         if (rows.size() != ids.size()) throw new ResponseStatusException(NOT_FOUND, "A selected listing is unavailable");
         UUID service = rows.getFirst().serviceId();
         if (rows.stream().anyMatch(row -> !service.equals(row.serviceId()))) {

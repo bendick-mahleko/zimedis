@@ -27,6 +27,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import zw.co.zimedis.core.pilot.PilotGate;
 
 @Service
 @Transactional
@@ -37,9 +38,11 @@ class BookingService {
     private static final Duration MAX_REQUEST_TIME = Duration.ofDays(7);
     private final JdbcClient db;
     private final boolean liveEnabled;
+    private final PilotGate pilot;
 
-    BookingService(JdbcClient db, @Value("${zimedis.booking.live-enabled:false}") boolean liveEnabled) {
+    BookingService(JdbcClient db, PilotGate pilot, @Value("${zimedis.booking.live-enabled:false}") boolean liveEnabled) {
         this.db = db;
+        this.pilot = pilot;
         this.liveEnabled = liveEnabled;
     }
 
@@ -167,6 +170,7 @@ class BookingService {
                 .query(BookingService::appointment).optional()
                 .orElseThrow(() -> conflict("This request key is already associated with a different appointment"));
         }
+        if (pilot.enforced() && !pilot.lockForChange().booking()) throw conflict("Pilot booking is currently unavailable");
         Target target = target(request.offeringId());
         if (!target.offer().requestable()) throw conflict("This offering cannot currently accept bookings");
         if (!Objects.equals(target.offer().policyVersion(), request.policyVersion())) {
@@ -429,19 +433,21 @@ class BookingService {
 
     private Target target(UUID id) {
         boolean live = liveActive();
+        boolean booking = pilot.status().booking();
         return db.sql("""
             SELECT d.offering_id, d.facility_id, d.service_name, d.facility_name, d.booking_mode,
                    f.tenant_id, p.version, p.terms
-            FROM public_discovery_offering d JOIN facility f ON f.id = d.facility_id
+            FROM %s d JOIN facility f ON f.id = d.facility_id
             LEFT JOIN LATERAL (
                 SELECT version, terms FROM booking_policy WHERE facility_id = f.id AND published_at <= statement_timestamp()
                 ORDER BY version DESC LIMIT 1
             ) p ON true
             WHERE d.offering_id = :id
-            """).param("id", id).query((rs, row) -> {
+            """.formatted(pilot.directoryView())).param("id", id).query((rs, row) -> {
                 String mode = rs.getString("booking_mode");
                 Integer policy = rs.getObject("version", Integer.class);
-                boolean requestable = policy != null && ("REQUEST".equals(mode) || (live && "LIVE".equals(mode)));
+                boolean requestable = policy != null && booking
+                    && ("REQUEST".equals(mode) || (live && "LIVE".equals(mode)));
                 return new Target(new Offer(id, id(rs, "facility_id"), rs.getString("service_name"),
                     rs.getString("facility_name"), mode, requestable, policy, rs.getString("terms")), id(rs, "tenant_id"));
             }).optional().orElseThrow(BookingService::missing);
@@ -454,11 +460,12 @@ class BookingService {
     }
 
     private boolean liveActive() {
-        return liveEnabled && db.sql("SELECT enabled FROM operations_feature_flag WHERE code = 'LIVE_BOOKING'")
+        return !pilot.enforced() && liveEnabled && db.sql("SELECT enabled FROM operations_feature_flag WHERE code = 'LIVE_BOOKING'")
             .query(Boolean.class).optional().orElse(false);
     }
 
     private void ensureActive(Appointment a) {
+        if (pilot.enforced() && !pilot.lockForChange().booking()) throw conflict("Pilot booking is currently unavailable");
         Target target = target(a.offeringId());
         if (!target.offer().requestable() || !a.tenantId().equals(target.tenant())
             || !a.facilityId().equals(target.offer().facilityId())) throw conflict("The offering is no longer available for booking");
